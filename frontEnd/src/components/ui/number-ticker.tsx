@@ -1,0 +1,77 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { useInView, useMotionValue, useSpring } from "framer-motion";
+
+import { cn } from "@/lib/utils";
+
+export default function NumberTicker({
+  value,
+  direction = "up",
+  delay = 0,
+  className,
+  decimalPlaces = 0,
+}: {
+  value: number;
+  direction?: "up" | "down";
+  className?: string;
+  delay?: number; // delay in seconds
+  decimalPlaces?: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const motionValue = useMotionValue(direction === "down" ? value : 0);
+  const springValue = useSpring(motionValue, {
+    damping: 60,
+    stiffness: 100,
+  });
+  const isInView = useInView(ref, { once: true, margin: "0px" });
+
+  // Format numbers into k, M, B notation
+  const formatNumber = (num: number): string => {
+    if (num >= 1_000_000_000) {
+      return (num / 1_000_000_000).toFixed(1) + "B";
+    } else if (num >= 1_000_000) {
+      return (num / 1_000_000).toFixed(1) + "M";
+    } else if (num >= 1_000) {
+      return (num / 1_000).toFixed(1) + "k";
+    }
+    return num.toFixed(decimalPlaces);
+  };
+
+  useEffect(() => {
+    if (isInView) {
+      setTimeout(() => {
+        motionValue.set(direction === "down" ? 0 : value);
+      }, delay * 1000);
+    }
+  }, [motionValue, isInView, delay, value, direction]);
+
+  useEffect(() => {
+    const unsubscribe = springValue.on("change", (latest) => {
+      if (ref.current) {
+        ref.current.textContent = formatNumber(Number(latest.toFixed(decimalPlaces)));
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [springValue, decimalPlaces]);
+
+  // Ensure 0 is rendered explicitly
+  useEffect(() => {
+    if (value === 0 && ref.current) {
+      ref.current.textContent = formatNumber(0);
+    }
+  }, [value, decimalPlaces]);
+
+  return (
+    <span
+      className={cn(
+        "inline-block tabular-nums tracking-wider",
+        className
+      )}
+      ref={ref}
+    />
+  );
+}
